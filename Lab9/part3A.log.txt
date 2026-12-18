@@ -1,0 +1,166 @@
+mysql> USE rlms;
+ERROR 1049 (42000): Unknown database 'rlms'
+mysql> use rlms;
+ERROR 1049 (42000): Unknown database 'rlms'
+mysql> SHOW DATABASES;
++--------------------+
+| Database           |
++--------------------+
+| information_schema |
+| mysql              |
+| performance_schema |
+| sys                |
++--------------------+
+4 rows in set (0.10 sec)
+
+mysql> SELECT @@hostname, @@port, @@datadir;
++-----------------+--------+-------------------------------------------------+
+| @@hostname      | @@port | @@datadir                                       |
++-----------------+--------+-------------------------------------------------+
+| LAPTOP-T7HFNPAR |   3307 | C:\ProgramData\MySQL\MySQL Server 8.0_New\Data\ |
++-----------------+--------+-------------------------------------------------+
+1 row in set (0.01 sec)
+
+mysql> USE rlms;
+Database changed
+mysql> Terminal close -- exit!
+mysql> SELECT quantityOnHand FROM Stocks WHERE labId = 1 AND consId = 1;
++----------------+
+| quantityOnHand |
++----------------+
+|          92.00 |
++----------------+
+1 row in set (0.00 sec)
+
+mysql> START TRANSACTION;
+Query OK, 0 rows affected (0.00 sec)
+
+mysql> UPDATE Stocks SET quantityOnHand = quantityOnHand - 5 WHERE labId = 1 AND consId = 1;
+Query OK, 1 row affected (0.02 sec)
+Rows matched: 1  Changed: 1  Warnings: 0
+
+mysql> SELECT quantityOnHand FROM Stocks WHERE labId = 1 AND consId = 1;
++----------------+
+| quantityOnHand |
++----------------+
+|          87.00 |
++----------------+
+1 row in set (0.00 sec)
+
+mysql> COMMIT;
+Query OK, 0 rows affected (0.04 sec)
+
+mysql> UPDATE Stocks SET quantityOnHand = quantityOnHand + 5 WHERE labId = 1 AND consId = 1;
+Query OK, 1 row affected (0.04 sec)
+Rows matched: 1  Changed: 1  Warnings: 0
+
+mysql> COMMIT;
+Query OK, 0 rows affected (0.00 sec)
+
+mysql> SELECT quantityOnHand FROM Stocks WHERE labId = 1 AND consId = 1;
++----------------+
+| quantityOnHand |
++----------------+
+|          92.00 |
++----------------+
+1 row in set (0.00 sec)
+
+mysql> SELECT resId, status, approverPid FROM Reservation WHERE resId = 9;
+Empty set (0.04 sec)
+
+mysql> SELECT resId, status, approverPid FROM Reservation ORDER BY resId;
++-------+-----------+-------------+
+| resId | status    | approverPid |
++-------+-----------+-------------+
+|     1 | Approved  |           3 |
+|     2 | Approved  |           3 |
+|     3 | Cancelled |        NULL |
+|     4 | Approved  |           3 |
+|     5 | Rejected  |           3 |
+|     6 | Completed |        NULL |
+|     7 | Approved  |           3 |
+|     8 | Pending   |        NULL |
++-------+-----------+-------------+
+8 rows in set (0.04 sec)
+
+mysql> DESCRIBE Reservation;
++--------------+--------------+------+-----+---------+-------+
+| Field        | Type         | Null | Key | Default | Extra |
++--------------+--------------+------+-----+---------+-------+
+| resId        | int          | NO   | PRI | NULL    |       |
+| submissionTS | timestamp    | NO   |     | NULL    |       |
+| plannedStart | timestamp    | NO   |     | NULL    |       |
+| plannedEnd   | timestamp    | NO   |     | NULL    |       |
+| purpose      | varchar(255) | NO   |     | NULL    |       |
+| status       | varchar(20)  | NO   |     | Pending |       |
+| madeByPid    | int          | NO   | MUL | NULL    |       |
+| projectCode  | varchar(50)  | NO   | MUL | NULL    |       |
+| approverPid  | int          | YES  | MUL | NULL    |       |
++--------------+--------------+------+-----+---------+-------+
+9 rows in set (0.08 sec)
+
+mysql> SELECT * FROM Reserves WHERE resId = 9;
+Empty set (0.05 sec)
+
+mysql> SHOW CREATE TABLE Reserves;
++----------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| Table    | Create Table                                                                                                                                                                                                                                                                                                                                                                                                                           |
++----------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| Reserves | CREATE TABLE `reserves` (
+  `resId` int NOT NULL,
+  `serialNo` varchar(100) NOT NULL,
+  PRIMARY KEY (`resId`,`serialNo`),
+  KEY `serialNo` (`serialNo`),
+  CONSTRAINT `reserves_ibfk_1` FOREIGN KEY (`resId`) REFERENCES `reservation` (`resId`) ON DELETE CASCADE,
+  CONSTRAINT `reserves_ibfk_2` FOREIGN KEY (`serialNo`) REFERENCES `equipmentunit` (`serialNo`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci |
++----------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+1 row in set (0.09 sec)
+
+mysql> SELECT serialNo FROM EquipmentUnit WHERE serialNo IN ('U3', 'U7');
++----------+
+| serialNo |
++----------+
+| U3       |
+| U7       |
++----------+
+2 rows in set (0.01 sec)
+
+mysql> START TRANSACTION;
+Query OK, 0 rows affected (0.00 sec)
+
+mysql> INSERT INTO Reservation (resId, submissionTS, plannedStart, plannedEnd, purpose, status, madeByPid, projectCode, approverPid) VALUES (9, CURRENT_TIMESTAMP, '2026-12-15 09:00:00', '2026-12-17 18:00:00', 'Benchmark runs', 'Pending', 2, 'P1', NULL);
+Query OK, 1 row affected (0.03 sec)
+
+mysql> INSERT INTO Reserves (resId, serialNo) VALUES (9, 'U3');
+Query OK, 1 row affected (0.06 sec)
+
+mysql> INSERT INTO Reserves (resId, serialNo) VALUES (9, 'U7');
+Query OK, 1 row affected (0.03 sec)
+
+mysql> SELECT r.resId, r.status, r.purpose, rs.serialNo FROM Reservation r JOIN Reserves rs ON r.resId = rs.resId WHERE r.resId = 9;
++-------+---------+----------------+----------+
+| resId | status  | purpose        | serialNo |
++-------+---------+----------------+----------+
+|     9 | Pending | Benchmark runs | U3       |
+|     9 | Pending | Benchmark runs | U7       |
++-------+---------+----------------+----------+
+2 rows in set (0.00 sec)
+
+mysql> COMMIT;
+Query OK, 0 rows affected (0.04 sec)
+
+mysql> START TRANSACTION;
+Query OK, 0 rows affected (0.00 sec)
+
+mysql> SELECT * FROM Reservation WHERE resId = 9 FOR UPDATE;
++-------+---------------------+---------------------+---------------------+----------------+---------+-----------+-------------+-------------+
+| resId | submissionTS        | plannedStart        | plannedEnd          | purpose        | status  | madeByPid | projectCode | approverPid |
++-------+---------------------+---------------------+---------------------+----------------+---------+-----------+-------------+-------------+
+|     9 | 2026-12-18 20:16:59 | 2026-12-15 09:00:00 | 2026-12-17 18:00:00 | Benchmark runs | Pending |         2 | P1          |        NULL |
++-------+---------------------+---------------------+---------------------+----------------+---------+-----------+-------------+-------------+
+1 row in set (0.03 sec)
+
+mysql> COMMIT;
+Query OK, 0 rows affected (0.00 sec)
+
