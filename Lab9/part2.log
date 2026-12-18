@@ -1,0 +1,397 @@
+mysql> SELECT @@autocommit, @@transaction_isolation;
++--------------+-------------------------+
+| @@autocommit | @@transaction_isolation |
++--------------+-------------------------+
+|            1 | REPEATABLE-READ         |
++--------------+-------------------------+
+1 row in set (0.00 sec)
+
+mysql> START TRANSACTION;
+Query OK, 0 rows affected (0.00 sec)
+
+mysql> INSERT INTO Reservation (resId, submissionTS, plannedStart, plannedEnd, purpose, status, madeByPid, projectCode, approverPid) VALUES (7, CURRENT_TIMESTAMP, '2027-01-12 09:00:00', '2027-01-14 18:00:00', 'Benchmark runs', 'Pending', 7, 'PRJ002', NULL);
+ERROR 1062 (23000): Duplicate entry '7' for key 'reservation.PRIMARY'
+mysql> INSERT INTO Reservation (resId, submissionTS, plannedStart, plannedEnd, purpose, status, madeByPid, projectCode, approverPid) VALUES (8, CURRENT_TIMESTAMP, '2027-01-12 09:00:00', '2027-01-14 18:00:00', 'Benchmark runs', 'Pending', 7, 'PRJ002', NULL);
+Query OK, 1 row affected (0.00 sec)
+
+mysql> INSERT INTO Reserves (resId, serialNo) VALUES (8, 'EQ007');
+Query OK, 1 row affected (0.00 sec)
+
+mysql> INSERT INTO Reserves (resId, serialNo) VALUES (7, 'EQ999');
+ERROR 1452 (23000): Cannot add or update a child row: a foreign key constraint fails (`lab6`.`reserves`, CONSTRAINT `reserves_ibfk_2` FOREIGN KEY (`serialNo`) REFERENCES `equipmentunit` (`serialNo`))
+mysql> SELECT COUNT(*) FROM Reservation WHERE resId = 8;
++----------+
+| COUNT(*) |
++----------+
+|        1 |
++----------+
+1 row in set (0.00 sec)
+
+mysql> SELECT COUNT(*) FROM Reserves WHERE resId = 8;
++----------+
+| COUNT(*) |
++----------+
+|        1 |
++----------+
+1 row in set (0.00 sec)
+
+mysql> ROLLBACK;
+Query OK, 0 rows affected (0.00 sec)
+
+mysql> SELECT COUNT(*) FROM Reservation WHERE resId = 8;
++----------+
+| COUNT(*) |
++----------+
+|        0 |
++----------+
+1 row in set (0.00 sec)
+
+mysql> SELECT COUNT(*) FROM Reserves WHERE resId = 8;
++----------+
+| COUNT(*) |
++----------+
+|        0 |
++----------+
+1 row in set (0.00 sec)
+
+mysql> START TRANSACTION;
+Query OK, 0 rows affected (0.00 sec)
+
+mysql> INSERT INTO Reservation (resId, submissionTS, plannedStart, plannedEnd, purpose, status, madeByPid, projectCode, approverPid) VALUES (8, CURRENT_TIMESTAMP, '2027-01-12 09:00:00', '2027-01-14 18:00:00', 'Benchmark runs', 'Pending', 7, 'PRJ002', NULL);
+Query OK, 1 row affected (0.00 sec)
+
+mysql> INSERT INTO Reserves (resId, serialNo) VALUES (8, 'EQ007');
+Query OK, 1 row affected (0.00 sec)
+
+mysql> INSERT INTO Reserves (resId, serialNo) VALUES (8, 'EQ008');
+Query OK, 1 row affected (0.00 sec)
+
+mysql> COMMIT;
+Query OK, 0 rows affected (0.00 sec)
+
+mysql> SELECT * FROM Reservation WHERE resId = 8;
++-------+---------------------+---------------------+---------------------+----------------+---------+-----------+-------------+-------------+
+| resId | submissionTS        | plannedStart        | plannedEnd          | purpose        | status  | madeByPid | projectCode | approverPid |
++-------+---------------------+---------------------+---------------------+----------------+---------+-----------+-------------+-------------+
+|     8 | 2026-12-18 23:14:01 | 2027-01-12 09:00:00 | 2027-01-14 18:00:00 | Benchmark runs | Pending |         7 | PRJ002      |        NULL |
++-------+---------------------+---------------------+---------------------+----------------+---------+-----------+-------------+-------------+
+1 row in set (0.00 sec)
+
+mysql> SELECT * FROM Reserves WHERE resId = 8;
++-------+----------+
+| resId | serialNo |
++-------+----------+
+|     8 | EQ007    |
+|     8 | EQ008    |
++-------+----------+
+2 rows in set (0.00 sec)
+
+mysql> SELECT quantityOnHand FROM Stocks WHERE labId = 1 AND consId = 2;
++----------------+
+| quantityOnHand |
++----------------+
+|          25.00 |
++----------------+
+1 row in set (0.00 sec)
+
+mysql> START TRANSACTION;
+Query OK, 0 rows affected (0.00 sec)
+
+mysql> INSERT INTO Consumes (resId, labId, consId, quantityUsed) VALUES (6, 1, 2, 5.00);
+Query OK, 1 row affected (0.01 sec)
+
+mysql> SELECT quantityOnHand FROM Stocks WHERE labId = 1 AND consId = 2;
++----------------+
+| quantityOnHand |
++----------------+
+|          20.00 |
++----------------+
+1 row in set (0.00 sec)
+
+mysql> ROLLBACK;
+Query OK, 0 rows affected (0.00 sec)
+
+mysql> SELECT quantityOnHand FROM Stocks WHERE labId = 1 AND consId = 2;
++----------------+
+| quantityOnHand |
++----------------+
+|          25.00 |
++----------------+
+1 row in set (0.00 sec)
+
+mysql> SELECT COUNT(*) FROM Consumes WHERE resId = 6 AND labId = 1 AND consId = 2;
++----------+
+| COUNT(*) |
++----------+
+|        0 |
++----------+
+1 row in set (0.00 sec)
+
+mysql> SHOW TRIGGERS;
++------------------------+--------+----------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+--------+------------------------+-----------------------------------------------------------------------------------------------------------------------+----------------+----------------------+----------------------+--------------------+
+| Trigger                | Event  | Table          | Statement                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Timing | Created                | sql_mode                                                                                                              | Definer        | character_set_client | collation_connection | Database Collation |
++------------------------+--------+----------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+--------+------------------------+-----------------------------------------------------------------------------------------------------------------------+----------------+----------------------+----------------------+--------------------+
+| administrative_dean_bi | INSERT | administrative | BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM Employee e
+        JOIN Employee d ON d.pid = e.supervisorPid
+        WHERE e.pid = NEW.pid
+          AND d.position = 'dean'
+    ) THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Administrative staff must report to the dean (PE5)';
+    END IF;
+END                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | BEFORE | 2026-12-18 23:18:49.52 | ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION | root@localhost | utf8mb4              | utf8mb4_0900_ai_ci   | utf8mb4_0900_ai_ci |
+| consumes_bi            | INSERT | consumes       | BEGIN
+    DECLARE vQty DECIMAL(12,2);
+
+    IF NEW.quantityUsed <= 0 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'quantityUsed must be positive';
+    END IF;
+
+    SELECT quantityOnHand
+    INTO vQty
+    FROM Stocks
+    WHERE labId = NEW.labId
+      AND consId = NEW.consId;
+
+    IF vQty IS NULL THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'No such stock occurrence';
+    END IF;
+
+    IF NEW.quantityUsed > vQty THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Insufficient stock';
+    END IF;
+END                                                                                                                                                                                                                                                                                                                                                                                                                           | BEFORE | 2026-12-18 23:18:49.15 | ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION | root@localhost | utf8mb4              | utf8mb4_0900_ai_ci   | utf8mb4_0900_ai_ci |
+| consumes_ai            | INSERT | consumes       | BEGIN
+    UPDATE Stocks
+    SET quantityOnHand = quantityOnHand - NEW.quantityUsed
+    WHERE labId = NEW.labId
+      AND consId = NEW.consId;
+END                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | AFTER  | 2026-12-18 23:18:49.20 | ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION | root@localhost | utf8mb4              | utf8mb4_0900_ai_ci   | utf8mb4_0900_ai_ci |
+| employee_disjoint_bi   | INSERT | employee       | BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM Student s
+        WHERE s.pid = NEW.pid
+    ) THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Person is already a student (PE2)';
+    END IF;
+END                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | BEFORE | 2026-12-18 23:18:49.42 | ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION | root@localhost | utf8mb4              | utf8mb4_0900_ai_ci   | utf8mb4_0900_ai_ci |
+| employee_dean_self_bi  | INSERT | employee       | BEGIN
+    IF NEW.position = 'dean'
+       AND NEW.supervisorPid IS NOT NULL THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'The dean reports to no one (PE5)';
+    END IF;
+END                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | BEFORE | 2026-12-18 23:18:49.61 | ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION | root@localhost | utf8mb4              | utf8mb4_0900_ai_ci   | utf8mb4_0900_ai_ci |
+| employee_dean_bu       | UPDATE | employee       | BEGIN
+    IF NEW.position <> 'dean'
+       AND (
+           EXISTS (
+               SELECT 1
+               FROM Faculty f
+               WHERE f.pid = NEW.pid
+           )
+           OR EXISTS (
+               SELECT 1
+               FROM Administrative a
+               WHERE a.pid = NEW.pid
+           )
+       )
+       AND NOT EXISTS (
+           SELECT 1
+           FROM Employee d
+           WHERE d.pid = NEW.supervisorPid
+             AND d.position = 'dean'
+       ) THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Faculty and administrative staff report to the dean (PE5)';
+    END IF;
+END                                                                                                                                                                                                                                                                                                                                                          | BEFORE | 2026-12-18 23:18:49.56 | ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION | root@localhost | utf8mb4              | utf8mb4_0900_ai_ci   | utf8mb4_0900_ai_ci |
+| employee_dean_self_bu  | UPDATE | employee       | BEGIN
+    IF NEW.position = 'dean'
+       AND NEW.supervisorPid IS NOT NULL THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'The dean reports to no one (PE5)';
+    END IF;
+END                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | BEFORE | 2026-12-18 23:18:49.66 | ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION | root@localhost | utf8mb4              | utf8mb4_0900_ai_ci   | utf8mb4_0900_ai_ci |
+| faculty_dean_bi        | INSERT | faculty        | BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM Employee e
+        JOIN Employee d ON d.pid = e.supervisorPid
+        WHERE e.pid = NEW.pid
+          AND d.position = 'dean'
+    ) THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Faculty must report to the dean (PE5)';
+    END IF;
+END                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | BEFORE | 2026-12-18 23:18:49.46 | ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION | root@localhost | utf8mb4              | utf8mb4_0900_ai_ci   | utf8mb4_0900_ai_ci |
+| maintenance_ai         | INSERT | maintenance    | BEGIN
+    UPDATE EquipmentUnit
+    SET status = 'UnderMaintenance'
+    WHERE serialNo = NEW.serialNo;
+END                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | AFTER  | 2026-12-18 23:18:49.26 | ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION | root@localhost | utf8mb4              | utf8mb4_0900_ai_ci   | utf8mb4_0900_ai_ci |
+| maintenance_au         | UPDATE | maintenance    | BEGIN
+    IF NEW.outcome = 'Resolved'
+       AND OLD.outcome <> 'Resolved' THEN
+        UPDATE EquipmentUnit
+        SET status = 'InService'
+        WHERE serialNo = NEW.serialNo;
+    END IF;
+END                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | AFTER  | 2026-12-18 23:18:49.32 | ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION | root@localhost | utf8mb4              | utf8mb4_0900_ai_ci   | utf8mb4_0900_ai_ci |
+| participates_bi        | INSERT | participates   | BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM Administrative a
+        WHERE a.pid = NEW.pid
+    ) THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Administrative staff cannot participate (PR2)';
+    END IF;
+
+    IF NEW.role IN ('PI', 'Co-PI')
+       AND NOT EXISTS (
+           SELECT 1
+           FROM Academic a
+           WHERE a.pid = NEW.pid
+       ) THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'PI and Co-PI must be academic staff (PR3)';
+    END IF;
+
+    IF NEW.role IN ('PI', 'Co-PI')
+       AND EXISTS (
+           SELECT 1
+           FROM Participates p
+           WHERE p.projectCode = NEW.projectCode
+             AND p.role = NEW.role
+       ) THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Project already has a participant with this role (PR3)';
+    END IF;
+END                                                                                                                             | BEFORE | 2026-12-18 23:18:48.86 | ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION | root@localhost | utf8mb4              | utf8mb4_0900_ai_ci   | utf8mb4_0900_ai_ci |
+| participates_bu        | UPDATE | participates   | BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM Administrative a
+        WHERE a.pid = NEW.pid
+    ) THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Administrative staff cannot participate (PR2)';
+    END IF;
+
+    IF NEW.role IN ('PI', 'Co-PI')
+       AND NOT EXISTS (
+           SELECT 1
+           FROM Academic a
+           WHERE a.pid = NEW.pid
+       ) THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'PI and Co-PI must be academic staff (PR3)';
+    END IF;
+
+    IF NEW.role IN ('PI', 'Co-PI')
+       AND EXISTS (
+           SELECT 1
+           FROM Participates p
+           WHERE p.projectCode = NEW.projectCode
+             AND p.role = NEW.role
+             AND NOT (
+                 p.pid = OLD.pid
+                 AND p.projectCode = OLD.projectCode
+             )
+       ) THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Project already has a participant with this role (PR3)';
+    END IF;
+END | BEFORE | 2026-12-18 23:18:48.92 | ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION | root@localhost | utf8mb4              | utf8mb4_0900_ai_ci   | utf8mb4_0900_ai_ci |
+| reservation_overlap_bu | UPDATE | reservation    | BEGIN
+    IF NEW.status = 'Approved'
+       AND EXISTS (
+           SELECT 1
+           FROM Reserves mine
+           JOIN Reserves other ON other.serialNo = mine.serialNo
+           JOIN Reservation r2 ON r2.resId = other.resId
+           WHERE mine.resId = NEW.resId
+             AND r2.resId <> NEW.resId
+             AND r2.status = 'Approved'
+             AND r2.plannedStart < NEW.plannedEnd
+             AND r2.plannedEnd > NEW.plannedStart
+       ) THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'An included unit conflicts with an approved reservation';
+    END IF;
+END                                                                                                                                                                                                                                                                                                                                                                               | BEFORE | 2026-12-18 23:18:49.04 | ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION | root@localhost | utf8mb4              | utf8mb4_0900_ai_ci   | utf8mb4_0900_ai_ci |
+| reserves_overlap_bi    | INSERT | reserves       | BEGIN
+    DECLARE vStatus VARCHAR(20);
+    DECLARE vStart TIMESTAMP;
+    DECLARE vEnd TIMESTAMP;
+
+    SELECT status, plannedStart, plannedEnd
+    INTO vStatus, vStart, vEnd
+    FROM Reservation
+    WHERE resId = NEW.resId;
+
+    IF vStatus = 'Approved'
+       AND EXISTS (
+           SELECT 1
+           FROM Reserves rs
+           JOIN Reservation r2 ON r2.resId = rs.resId
+           WHERE rs.serialNo = NEW.serialNo
+             AND r2.resId <> NEW.resId
+             AND r2.status = 'Approved'
+             AND r2.plannedStart < vEnd
+             AND r2.plannedEnd > vStart
+       ) THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Unit already booked by an overlapping approved reservation';
+    END IF;
+END                                                                                                                                                                                                                                           | BEFORE | 2026-12-18 23:18:48.99 | ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION | root@localhost | utf8mb4              | utf8mb4_0900_ai_ci   | utf8mb4_0900_ai_ci |
+| reserves_cert_bi       | INSERT | reserves       | BEGIN
+    DECLARE vPid INT;
+    DECLARE vStart TIMESTAMP;
+
+    SELECT madeByPid, plannedStart
+    INTO vPid, vStart
+    FROM Reservation
+    WHERE resId = NEW.resId;
+
+    IF EXISTS (
+        SELECT 1
+        FROM Requires rq
+        JOIN EquipmentUnit u
+            ON u.serialNo = NEW.serialNo
+           AND u.modelId = rq.modelId
+        WHERE NOT EXISTS (
+            SELECT 1
+            FROM Holds h
+            WHERE h.pid = vPid
+              AND h.certCode = rq.certCode
+              AND h.expirationDate >= DATE(vStart)
+        )
+    ) THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Maker lacks a valid certification required by this model';
+    END IF;
+END                                                                                                                                                                                                                                                                                    | BEFORE | 2026-12-18 23:18:49.10 | ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION | root@localhost | utf8mb4              | utf8mb4_0900_ai_ci   | utf8mb4_0900_ai_ci |
+| student_disjoint_bi    | INSERT | student        | BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM Employee e
+        WHERE e.pid = NEW.pid
+    ) THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Person is already an employee (PE2)';
+    END IF;
+END                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | BEFORE | 2026-12-18 23:18:49.36 | ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION | root@localhost | utf8mb4              | utf8mb4_0900_ai_ci   | utf8mb4_0900_ai_ci |
++------------------------+--------+----------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+--------+------------------------+-----------------------------------------------------------------------------------------------------------------------+----------------+----------------------+----------------------+--------------------+
+16 rows in set (0.00 sec)
+
+mysql> notee
